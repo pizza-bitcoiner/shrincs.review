@@ -1,0 +1,27 @@
+# Seed-to-b check for P-521 (NIST SP 800-186 Appendix C.3.1 / C.3.2)
+#
+# Own script, standard library only, no upstream code. It derives c from the
+# published P-521 Seed (SP 800-186 section 3.2.1.5) with SHA-1, l = 521,
+# hdigest = 160, and checks c*b^2 = a^3 (mod p) with a = -3. The procedure
+# outputs only c, so it constrains b; the base point G is not an input or output.
+#
+# Output:
+#   v = 3 w = 40 bitlen(c) = 520
+#   c*b^2 == a^3 mod p : True
+
+import hashlib
+p = 2**521 - 1
+b = 0x0051953eb9618e1c9a1f929a21a0b68540eea2da725b99b315f3b8b489918ef109e156193951ec7e937b1652c0bd3bb1bf073573df883d2c34f1ef451fd46b503f00
+seed = bytes.fromhex("d09e8800291cb85396cc6717393284aaa0da64ba")
+l, hd = 521, 160
+v = (l - 1) // hd
+w = l - hd * v - 1
+H = int.from_bytes(hashlib.sha1(seed).digest(), "big")
+h = H & ((1 << w) - 1)            # w rightmost bits of H
+z = int.from_bytes(seed, "big")
+for i in range(1, v + 1):
+    si = ((z + i) % 2**hd).to_bytes(hd // 8, "big")
+    h = (h << hd) | int.from_bytes(hashlib.sha1(si).digest(), "big")
+c = h
+print("v =", v, "w =", w, "bitlen(c) =", c.bit_length())
+print("c*b^2 == a^3 mod p :", (c * b * b - (-3) ** 3) % p == 0)
